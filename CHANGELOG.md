@@ -36,7 +36,27 @@ correctly; a causal mask is not, and neither is anything masking a prefix.
 Characterisation, per 64-key block and across three q/kv length pairs:
 `tests/repros/repro_fp8_mask_window.py`. It exits non-zero while the defect is
 present, and prints `sageattn_qk_int8_pv_fp16_triton` beside the fp8 path on
-identical input as the correct arm.
+identical input as the correct arm. The window is a fixed column count, not a
+fraction of the sequence -- it does not move between kv_len 256 and 2048, which
+`tests/bench/masked_kernel_survey/` records and which points at a tile constant
+rather than at the stride arithmetic.
+
+**Present since the feature landed.** `apply_general_mask` has not been edited
+since 45485f1 introduced it (`git log -L` over the function), and no other
+commit touches the one `.cu` that instantiates `MaskMode::kGeneral`. This is
+not a regression; the path was never fully correct.
+
+**No other CUDA kernel is affected, because no other one implements it.**
+`MaskMode::kGeneral` is instantiated in exactly one file,
+`sm89_qk_int8_sv_f8_accum_f16_fuse_v_scale_attn_inst_buf.cu` (the fp8++
+variant). `fp8_cuda` (fp32+fp32), `fp16_cuda` and the sm80 path drop a mask
+whole and warn, which is the older defect below. So fp8++ is the least wrong
+CUDA kernel on masks and the only one that can pass a casual check -- the worse
+property of the two.
+
+The full matrix, every entry point against a causal, a prefix and a suffix
+mask, plus what each correct option costs at Qwen-Image 2.1 shapes:
+`tests/bench/masked_kernel_survey/`.
 
 The structural check it turns on, which no rtol summary catches: under a causal
 mask, row 0 attends to exactly one key, so its output must BE that key's value.

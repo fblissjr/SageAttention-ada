@@ -1,0 +1,395 @@
+{
+  "generated": "2026-09-20",
+  "device": "NVIDIA GeForce RTX 4090",
+  "sage_version": "2.2.0",
+  "torch": "2.14.0+cu132",
+  "head_config": {
+    "heads": 32,
+    "head_dim": 128,
+    "dtype": "torch.bfloat16"
+  },
+  "what_this_is": "Synthetic, isolated kernel calls. Ranks kernels at a shape; says nothing about what a render saves.",
+  "correctness": {
+    "seq_len": 512,
+    "results": [
+      {
+        "entry_point": "fp8_cuda++ (fp32+fp16)",
+        "per_mask": {
+          "causal (what Qwen 2.1 passes)": {
+            "rel_err": 0.5376371741294861,
+            "row0_vs_v0_max_abs": 3.794921875
+          },
+          "prefix masked (first 64 keys)": {
+            "rel_err": 0.23039215803146362
+          },
+          "suffix masked (last 64 keys)": {
+            "rel_err": 0.024845920503139496
+          }
+        }
+      },
+      {
+        "entry_point": "fp8_cuda   (fp32+fp32)",
+        "per_mask": {
+          "causal (what Qwen 2.1 passes)": {
+            "rel_err": 0.6268388628959656,
+            "row0_vs_v0_max_abs": 3.7783203125
+          },
+          "prefix masked (first 64 keys)": {
+            "rel_err": 0.23041492700576782
+          },
+          "suffix masked (last 64 keys)": {
+            "rel_err": 0.2292601317167282
+          }
+        }
+      },
+      {
+        "entry_point": "fp16_cuda  (fp32)",
+        "per_mask": {
+          "causal (what Qwen 2.1 passes)": {
+            "rel_err": 0.6263207793235779,
+            "row0_vs_v0_max_abs": 3.77978515625
+          },
+          "prefix masked (first 64 keys)": {
+            "rel_err": 0.22931374609470367
+          },
+          "suffix masked (last 64 keys)": {
+            "rel_err": 0.2282153218984604
+          }
+        }
+      },
+      {
+        "entry_point": "fp16_triton",
+        "per_mask": {
+          "causal (what Qwen 2.1 passes)": {
+            "rel_err": 0.01089508831501007,
+            "row0_vs_v0_max_abs": 0.0
+          },
+          "prefix masked (first 64 keys)": {
+            "rel_err": 0.011053155176341534
+          },
+          "suffix masked (last 64 keys)": {
+            "rel_err": 0.011044662445783615
+          }
+        }
+      },
+      {
+        "entry_point": "sageattn() dispatcher",
+        "per_mask": {
+          "causal (what Qwen 2.1 passes)": {
+            "rel_err": 0.5376371741294861,
+            "row0_vs_v0_max_abs": 3.794921875
+          },
+          "prefix masked (first 64 keys)": {
+            "rel_err": 0.23039215803146362
+          },
+          "suffix masked (last 64 keys)": {
+            "rel_err": 0.024845920503139496
+          }
+        }
+      }
+    ]
+  },
+  "fp8pp_mask_window": [
+    {
+      "kv_len": 256,
+      "honoured_from_key": 128,
+      "honoured_trailing_columns": 128,
+      "per_block": [
+        {
+          "key_block_start": 0,
+          "honoured": false
+        },
+        {
+          "key_block_start": 64,
+          "honoured": false
+        },
+        {
+          "key_block_start": 128,
+          "honoured": true
+        },
+        {
+          "key_block_start": 192,
+          "honoured": true
+        }
+      ]
+    },
+    {
+      "kv_len": 512,
+      "honoured_from_key": 384,
+      "honoured_trailing_columns": 128,
+      "per_block": [
+        {
+          "key_block_start": 0,
+          "honoured": false
+        },
+        {
+          "key_block_start": 64,
+          "honoured": false
+        },
+        {
+          "key_block_start": 128,
+          "honoured": false
+        },
+        {
+          "key_block_start": 192,
+          "honoured": false
+        },
+        {
+          "key_block_start": 256,
+          "honoured": false
+        },
+        {
+          "key_block_start": 320,
+          "honoured": false
+        },
+        {
+          "key_block_start": 384,
+          "honoured": true
+        },
+        {
+          "key_block_start": 448,
+          "honoured": true
+        }
+      ]
+    },
+    {
+      "kv_len": 1024,
+      "honoured_from_key": 896,
+      "honoured_trailing_columns": 128,
+      "per_block": [
+        {
+          "key_block_start": 0,
+          "honoured": false
+        },
+        {
+          "key_block_start": 64,
+          "honoured": false
+        },
+        {
+          "key_block_start": 128,
+          "honoured": false
+        },
+        {
+          "key_block_start": 192,
+          "honoured": false
+        },
+        {
+          "key_block_start": 256,
+          "honoured": false
+        },
+        {
+          "key_block_start": 320,
+          "honoured": false
+        },
+        {
+          "key_block_start": 384,
+          "honoured": false
+        },
+        {
+          "key_block_start": 448,
+          "honoured": false
+        },
+        {
+          "key_block_start": 512,
+          "honoured": false
+        },
+        {
+          "key_block_start": 576,
+          "honoured": false
+        },
+        {
+          "key_block_start": 640,
+          "honoured": false
+        },
+        {
+          "key_block_start": 704,
+          "honoured": false
+        },
+        {
+          "key_block_start": 768,
+          "honoured": false
+        },
+        {
+          "key_block_start": 832,
+          "honoured": false
+        },
+        {
+          "key_block_start": 896,
+          "honoured": true
+        },
+        {
+          "key_block_start": 960,
+          "honoured": true
+        }
+      ]
+    },
+    {
+      "kv_len": 2048,
+      "honoured_from_key": 1920,
+      "honoured_trailing_columns": 128,
+      "per_block": [
+        {
+          "key_block_start": 0,
+          "honoured": false
+        },
+        {
+          "key_block_start": 64,
+          "honoured": false
+        },
+        {
+          "key_block_start": 128,
+          "honoured": false
+        },
+        {
+          "key_block_start": 192,
+          "honoured": false
+        },
+        {
+          "key_block_start": 256,
+          "honoured": false
+        },
+        {
+          "key_block_start": 320,
+          "honoured": false
+        },
+        {
+          "key_block_start": 384,
+          "honoured": false
+        },
+        {
+          "key_block_start": 448,
+          "honoured": false
+        },
+        {
+          "key_block_start": 512,
+          "honoured": false
+        },
+        {
+          "key_block_start": 576,
+          "honoured": false
+        },
+        {
+          "key_block_start": 640,
+          "honoured": false
+        },
+        {
+          "key_block_start": 704,
+          "honoured": false
+        },
+        {
+          "key_block_start": 768,
+          "honoured": false
+        },
+        {
+          "key_block_start": 832,
+          "honoured": false
+        },
+        {
+          "key_block_start": 896,
+          "honoured": false
+        },
+        {
+          "key_block_start": 960,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1024,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1088,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1152,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1216,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1280,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1344,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1408,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1472,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1536,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1600,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1664,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1728,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1792,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1856,
+          "honoured": false
+        },
+        {
+          "key_block_start": 1920,
+          "honoured": true
+        },
+        {
+          "key_block_start": 1984,
+          "honoured": true
+        }
+      ]
+    }
+  ],
+  "timing": [
+    {
+      "q_len": 6889,
+      "kv_len": 7189,
+      "masked": false,
+      "ms_per_call": {
+        "fp16_triton": 2.9212592002295423,
+        "sdpa": 5.250471900217235,
+        "fp8_cuda++": 2.143123950008885,
+        "fp16_cuda": 3.5870607498509344
+      }
+    },
+    {
+      "q_len": 16384,
+      "kv_len": 16684,
+      "masked": false,
+      "ms_per_call": {
+        "fp16_triton": 14.820687350220396,
+        "sdpa": 27.800252749875654,
+        "fp8_cuda++": 10.433282550002332,
+        "fp16_cuda": 17.856803449831204
+      }
+    },
+    {
+      "q_len": 300,
+      "kv_len": 300,
+      "masked": true,
+      "ms_per_call": {
+        "fp16_triton": 0.07030034976196475,
+        "sdpa": 0.051641950267367065
+      }
+    }
+  ]
+}
