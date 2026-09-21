@@ -25,6 +25,48 @@ Real defects we've measured in this fork's kernels. We own the fork now;
 these are ours to fix when we want to. If you're debugging
 sage-attention-adjacent correctness problems, start here.
 
+### sm89 fp8++ applies `attn_mask` to the last 128 key columns only -- OPEN, found 2026-09-20
+
+The `MaskMode::kGeneral` path added in v0.5.5 does not ignore the mask, which
+is what the entry below describes and rules out. It applies it over a trailing
+window of the key sequence and silently ignores every mask entry before that
+window. A mask whose masked positions all fall inside the window is served
+correctly; a causal mask is not, and neither is anything masking a prefix.
+
+Characterisation, per 64-key block and across three q/kv length pairs:
+`tests/repros/repro_fp8_mask_window.py`. It exits non-zero while the defect is
+present, and prints `sageattn_qk_int8_pv_fp16_triton` beside the fp8 path on
+identical input as the correct arm.
+
+The structural check it turns on, which no rtol summary catches: under a causal
+mask, row 0 attends to exactly one key, so its output must BE that key's value.
+The triton path returns it exactly. fp8++ does not.
+
+Ruled out as mechanisms, each by holding the mask fixed and varying one thing:
+`qk_rotate` and `qk_balance` (both default False, and not passed), `smooth_k`,
+`qk_quant_gran`, the pv accumulator, bool-vs-additive mask dtype, and batch
+size. None changes the result, so it is the mask application itself.
+
+**Nothing shipped is affected, and that is why it lasted.** H3 passes
+`mask=None`, the krea2 node declines masked calls, and LTX -- which motivated
+the kernel -- is parked. CLAUDE.md ranks this kernel zero priority on exactly
+that reasoning, and the reasoning was sound while H3 was the only target. It
+expires the moment a consumer passes a mask.
+
+**A consumer now does.** ComfyUI's Qwen-Image 2.1 passes a causal mask on the
+text segments of its block-causal attention
+(`comfy/ldm/qwen_image21/model.py`, `block_causal_attention`). Two ways in:
+`sageattn()` routes masked sm89 calls here, and ComfyUI's own `attention_sage`
+passes the model's mask straight through, so `--use-sage-attention` reaches it
+too. The downstream node for that model routes masked calls to the triton path
+instead and does not use this one.
+
+Open question this raises about the entry below: its LTX-shape rtol reading was
+taken against this path and did not surface the window. What mask it used was
+not recorded, so whether it fell inside the honoured window cannot be
+reconstructed -- treat that number as unsupported rather than as evidence the
+path was ever correct.
+
 ### CUDA kernels have partial attention-mask support (sm89 fp8++ landed v0.5.5; sm80 + other variants still missing)
 
 The original gap inherited from `thu-ml/SageAttention`: Python wrappers
@@ -33,7 +75,10 @@ accept `attn_mask` via `**kwargs` but never pass it through to the
 C++ layer. The C++ `MaskMode` enum originally had only `{kNone,
 kCausal}`. Masks were silently dropped on all CUDA code paths.
 
-**v0.5.5 (2026-05-13) closed this on the load-bearing sm89 path** --
+**v0.5.5 (2026-05-13) added a general-mask path on sm89** -- which is not
+the same as closing the gap; see the entry above, which measures that path
+serving only a trailing window of the keys. What follows describes what
+landed, not what it is known to compute correctly. --
 the `MaskMode::kGeneral` variant + `apply_general_mask` helper landed
 in the fp8++ kernel (`qk_int_sv_f8_cuda_sm89.cuh` +
 `sm89_qk_int8_sv_f8_accum_f16_fuse_v_scale_attn_inst_buf.cu`). The
