@@ -16,11 +16,13 @@
         "entry_point": "fp8_cuda++ (fp32+fp16)",
         "per_mask": {
           "causal (what Qwen 2.1 passes)": {
-            "rel_err": 0.5376371741294861,
-            "row0_vs_v0_max_abs": 3.794921875
+            "rel_err": 0.028609124943614006,
+            "row0_vs_v0_max_abs": 0.140625,
+            "row0_bar_from_native_causal": 0.140625,
+            "row0_ok": true
           },
           "prefix masked (first 64 keys)": {
-            "rel_err": 0.23039215803146362
+            "rel_err": 0.02487860433757305
           },
           "suffix masked (last 64 keys)": {
             "rel_err": 0.024845920503139496
@@ -32,7 +34,9 @@
         "per_mask": {
           "causal (what Qwen 2.1 passes)": {
             "rel_err": 0.6268388628959656,
-            "row0_vs_v0_max_abs": 3.7783203125
+            "row0_vs_v0_max_abs": 3.7783203125,
+            "row0_bar_from_native_causal": 0.140625,
+            "row0_ok": false
           },
           "prefix masked (first 64 keys)": {
             "rel_err": 0.23041492700576782
@@ -47,7 +51,9 @@
         "per_mask": {
           "causal (what Qwen 2.1 passes)": {
             "rel_err": 0.6263207793235779,
-            "row0_vs_v0_max_abs": 3.77978515625
+            "row0_vs_v0_max_abs": 3.77978515625,
+            "row0_bar_from_native_causal": 0.140625,
+            "row0_ok": false
           },
           "prefix masked (first 64 keys)": {
             "rel_err": 0.22931374609470367
@@ -62,7 +68,9 @@
         "per_mask": {
           "causal (what Qwen 2.1 passes)": {
             "rel_err": 0.01089508831501007,
-            "row0_vs_v0_max_abs": 0.0
+            "row0_vs_v0_max_abs": 0.0,
+            "row0_bar_from_native_causal": 0.140625,
+            "row0_ok": true
           },
           "prefix masked (first 64 keys)": {
             "rel_err": 0.011053155176341534
@@ -76,11 +84,13 @@
         "entry_point": "sageattn() dispatcher",
         "per_mask": {
           "causal (what Qwen 2.1 passes)": {
-            "rel_err": 0.5376371741294861,
-            "row0_vs_v0_max_abs": 3.794921875
+            "rel_err": 0.028609124943614006,
+            "row0_vs_v0_max_abs": 0.140625,
+            "row0_bar_from_native_causal": 0.140625,
+            "row0_ok": true
           },
           "prefix masked (first 64 keys)": {
-            "rel_err": 0.23039215803146362
+            "rel_err": 0.02487860433757305
           },
           "suffix masked (last 64 keys)": {
             "rel_err": 0.024845920503139496
@@ -92,16 +102,16 @@
   "fp8pp_mask_window": [
     {
       "kv_len": 256,
-      "honoured_from_key": 128,
-      "honoured_trailing_columns": 128,
+      "honoured_from_key": 0,
+      "honoured_trailing_columns": 256,
       "per_block": [
         {
           "key_block_start": 0,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 64,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 128,
@@ -115,32 +125,32 @@
     },
     {
       "kv_len": 512,
-      "honoured_from_key": 384,
-      "honoured_trailing_columns": 128,
+      "honoured_from_key": 0,
+      "honoured_trailing_columns": 512,
       "per_block": [
         {
           "key_block_start": 0,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 64,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 128,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 192,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 256,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 320,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 384,
@@ -154,64 +164,64 @@
     },
     {
       "kv_len": 1024,
-      "honoured_from_key": 896,
-      "honoured_trailing_columns": 128,
+      "honoured_from_key": 0,
+      "honoured_trailing_columns": 1024,
       "per_block": [
         {
           "key_block_start": 0,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 64,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 128,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 192,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 256,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 320,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 384,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 448,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 512,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 576,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 640,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 704,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 768,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 832,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 896,
@@ -225,128 +235,128 @@
     },
     {
       "kv_len": 2048,
-      "honoured_from_key": 1920,
-      "honoured_trailing_columns": 128,
+      "honoured_from_key": 0,
+      "honoured_trailing_columns": 2048,
       "per_block": [
         {
           "key_block_start": 0,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 64,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 128,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 192,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 256,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 320,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 384,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 448,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 512,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 576,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 640,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 704,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 768,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 832,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 896,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 960,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1024,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1088,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1152,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1216,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1280,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1344,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1408,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1472,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1536,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1600,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1664,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1728,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1792,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1856,
-          "honoured": false
+          "honoured": true
         },
         {
           "key_block_start": 1920,
@@ -365,10 +375,10 @@
       "kv_len": 7189,
       "masked": false,
       "ms_per_call": {
-        "fp16_triton": 2.9212592002295423,
-        "sdpa": 5.250471900217235,
-        "fp8_cuda++": 2.143123950008885,
-        "fp16_cuda": 3.5870607498509344
+        "fp16_triton": 2.9050439999991795,
+        "sdpa": 5.260499850191991,
+        "fp8_cuda++": 2.166223899985198,
+        "fp16_cuda": 3.629640049985028
       }
     },
     {
@@ -376,10 +386,10 @@
       "kv_len": 16684,
       "masked": false,
       "ms_per_call": {
-        "fp16_triton": 14.820687350220396,
-        "sdpa": 27.800252749875654,
-        "fp8_cuda++": 10.433282550002332,
-        "fp16_cuda": 17.856803449831204
+        "fp16_triton": 15.081418800036772,
+        "sdpa": 27.771370550181018,
+        "fp8_cuda++": 10.377673200127902,
+        "fp16_cuda": 17.83101485016232
       }
     },
     {
@@ -387,8 +397,8 @@
       "kv_len": 300,
       "masked": true,
       "ms_per_call": {
-        "fp16_triton": 0.07030034976196475,
-        "sdpa": 0.051641950267367065
+        "fp16_triton": 0.069817650000914,
+        "sdpa": 0.05118410008435603
       }
     }
   ]

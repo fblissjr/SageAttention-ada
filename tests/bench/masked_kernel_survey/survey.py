@@ -79,6 +79,14 @@ def rel(got, want):
             / want.float().abs().mean()).item()
 
 
+def fn_causal(q, k, v, device):
+    """The fp8++ kernel's own native causal mode: its correct answer for a
+    causal mask, with the same V quantization the masked path has."""
+    return sa.sageattn_qk_int8_pv_fp8_cuda(
+        q, k, v, tensor_layout="NHD", is_causal=True,
+        pv_accum_dtype="fp32+fp16", smooth_k=False)
+
+
 def correctness(n=512, device="cuda"):
     """Relative error per (entry point, mask), plus the structural row-0 check.
 
@@ -102,8 +110,22 @@ def correctness(n=512, device="cuda"):
                 e = rel(got, want)
                 extra = {}
                 if mask_label.startswith("causal"):
-                    extra["row0_vs_v0_max_abs"] = (
-                        got[0, 0].float() - kv[0, 0].float()).abs().max().item()
+                    # Row 0 must be v[0], but "must be" is only exact for a
+                    # kernel that does not quantize V. fp8 V-quantization puts
+                    # a correct fp8 kernel a visible distance from v[0], so the
+                    # bar is the SAME kernel's native is_causal arm -- its own
+                    # correct answer for this mask, carrying the same
+                    # quantization error. A constant threshold here read a
+                    # fixed kernel as broken on 2026-09-20.
+                    drift = (got[0, 0].float() - kv[0, 0].float()).abs().max().item()
+                    try:
+                        native = fn_causal(q, kv, kv, device)
+                        bar = (native[0, 0].float() - kv[0, 0].float()).abs().max().item()
+                    except Exception:
+                        bar = None
+                    extra["row0_vs_v0_max_abs"] = drift
+                    extra["row0_bar_from_native_causal"] = bar
+                    extra["row0_ok"] = bar is not None and drift <= max(bar * 2, 1e-4)
                 entry["per_mask"][mask_label] = {"rel_err": e, **extra}
             except Exception as exc:
                 entry["per_mask"][mask_label] = {"raised": f"{type(exc).__name__}: {exc}"}
@@ -237,9 +259,14 @@ def main():
         print(f"  {row['entry_point']:<26}{cells}")
     print("\n  row 0 under a causal mask must equal v[0] exactly:")
     for row in record["correctness"]["results"]:
-        v = row["per_mask"][hdr[0]].get("row0_vs_v0_max_abs")
+        cell = row["per_mask"][hdr[0]]
+        v = cell.get("row0_vs_v0_max_abs")
         if v is not None:
-            print(f"    {row['entry_point']:<26} max_abs={v:.5f}  {'ok' if v < 0.05 else 'WRONG'}")
+            bar = cell.get("row0_bar_from_native_causal")
+            verdict = "ok" if cell.get("row0_ok") else "WRONG"
+            bar_s = "n/a" if bar is None else f"{bar:.5f}"
+            print(f"    {row['entry_point']:<26} max_abs={v:.5f} "
+                  f"(native-causal bar {bar_s})  {verdict}")
     print("\nfp8++ mask window")
     for w in record["fp8pp_mask_window"]:
         print(f"  kv_len={w['kv_len']:<6} honoured trailing columns: "

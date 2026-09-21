@@ -5,7 +5,7 @@ in, and whoever fixes this will want it.)
 
 # Scoping note: native general-mask support in the sm89 fp8++ CUDA kernel
 
-> **STATUS 2026-09-20: BUILT, SHIPPED, AND WRONG.**
+> **STATUS 2026-09-20: BUILT v0.5.5, SHIPPED WRONG, FIXED THE SAME DAY.**
 >
 > Everything below this banner was written on 2026-05-16, before the work was
 > done, and reads throughout as "not built yet". That framing is stale in the
@@ -13,10 +13,15 @@ in, and whoever fixes this will want it.)
 > v0.5.5 (45485f1), and the dispatcher has routed every masked sm89 call to it
 > since.
 >
-> **It applies `attn_mask` to the last 128 key columns only.** Every mask entry
-> before that trailing window is silently ignored, and the call returns as if
-> those positions were unmasked. The window is a fixed column count, not a
-> fraction of the sequence: unchanged between kv_len 256 and 2048.
+> **It applied `attn_mask` to the last 128 key columns only** -- every mask
+> entry before that trailing window silently ignored. **Cause:**
+> `apply_general_mask` was called only from the two trailing blocks, which is
+> where `apply_causal_mask` is called from. Correct for `kCausal`, whose
+> `num_iterations` is bounded by the diagonal (line 225) so earlier blocks need
+> no mask; wrong for `kGeneral`, which takes the full `kv_len`. Two blocks times
+> `CTA_K` is the window. **Fixed** by applying the mask in the main loop too,
+> scaled by `original_sm_scale / sm_scale` because that loop keeps `RS` raw.
+> Unmasked and causal outputs are bit-identical across the fix.
 >
 > - Repro and per-block characterisation:
 >   [`../tests/repros/repro_fp8_mask_window.py`](../tests/repros/repro_fp8_mask_window.py).
@@ -43,15 +48,20 @@ in, and whoever fixes this will want it.)
 > the naming trap: fp16 *triton* is correct, fp16 *cuda* is not, and the mode
 > names do nothing to warn about it.
 >
-> ## What the fix has to clear, that the read below does not cover
+> ## What the fix had to clear, that the read below does not cover
 >
 > The section "The reference: Triton's mask handling" describes a Triton path
 > that skips a K block when the whole block is masked out. The CUDA kernel
 > calls `apply_general_mask` from both its main loop and its tail loop, and
 > `K_idx_lane_base` does advance by `CTA_K` in both, so a stale index is ruled
 > out. The fixed 128-column window across every sequence length points at a
-> tile constant rather than at the stride arithmetic. That is a narrowing, not
-> a diagnosis; nobody has found the line yet.
+> tile constant rather than at the stride arithmetic. That narrowing is what
+> led to the call sites; the answer was that the main loop had no mask call at
+> all.
+>
+> The whole-block-skip the section below describes is still not implemented,
+> and it is why Triton remains the faster masked path even now that the CUDA
+> one is correct. `tests/bench/masked_kernel_survey/` has the comparison.
 >
 > **The window is tile-aligned, so its effective width is not always the same
 > number.** The widest correct suffix mask is the trailing 128 columns at

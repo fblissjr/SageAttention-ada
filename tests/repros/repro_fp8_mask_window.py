@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""The sm89 fp8++ general-mask path honours only the last 128 key columns.
+"""Regression gate: the sm89 fp8++ general-mask path must honour every K block.
+
+FIXED 2026-09-20. This file was the repro; it is now the gate. It exits zero
+against a correct kernel and non-zero if the defect returns. What it used to
+catch, kept because the shape of the bug is the reason the gate exists:
 
 `repro_cuda_mask_kernel.py` documents the state BEFORE v0.5.5, when the CUDA
 kernels had no mask support at all and dropped `attn_mask` whole. That is not
@@ -35,8 +39,15 @@ qk_rotate, qk_balance (both default False and not passed), smooth_k,
 qk_quant_gran, the pv accumulator, and bool-vs-additive mask dtype. All give the
 same error, so none of them is the mechanism.
 
+Cause, for anyone who has to touch this again: `apply_general_mask` was called
+only from the kernel's two trailing blocks, the sites `apply_causal_mask` is
+called from. Correct for kCausal, whose `num_iterations` is bounded by the
+diagonal so earlier blocks need no mask; wrong for kGeneral, which takes the
+full kv_len. The fix applies it in the main loop too. Do NOT "tidy" that by
+adding a kCausal branch there -- it would undo the diagonal bound.
+
 Run:  python tests/repros/repro_fp8_mask_window.py
-Exits non-zero while the defect is present.
+Exits non-zero if any K block's mask is ignored.
 """
 
 import sys
