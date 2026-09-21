@@ -148,6 +148,30 @@ was never fixed -- the code it choked on stopped existing. The finding
 recorded a date but no *expiry condition*, so nothing prompted a
 re-check. Home: v0.7.9.
 
+**A-later. "No consumer passes a mask" -- true when written, expired
+2026-09-20.** The ranking that made the v0.5.5 native-mask kernel zero
+priority rested on it, and on H3 it still holds: one call site, `mask=None`
+as a literal, references included. ComfyUI's Qwen-Image 2.1 passes a causal
+mask on the text segments of its block-causal attention, so the premise is
+gone even though the priority may not be.
+
+This one is worse than the others in the class, and worth reading as a
+distinct shape. The claims above went false and nothing failed. This one went
+false and something *was* wrong the whole time underneath it: the kernel the
+premise excused has never computed a correct masked attention, applying
+`attn_mask` to the last 128 key columns only. The stale premise was not just
+out of date, it was the reason nobody looked. Home:
+[`cuda_mask_kernel_scoping.md`](cuda_mask_kernel_scoping.md), `CHANGELOG.md`
+"Known kernel bugs", and the mechanism in
+[`testing_practices.md`](testing_practices.md).
+
+**What would have caught it earlier:** the premise names a condition about
+*consumers*, which change without this repo changing. A claim of that shape
+needs a re-check trigger attached -- "when a new target lands, check whether
+it masks" -- and this one had none. That is the same lesson as
+[`moving_targets.md`](moving_targets.md), applied to a premise rather than to
+a dependency.
+
 ## Findings B: checked and sound
 
 Negatives are load-bearing here: they are the difference between "we

@@ -1,13 +1,83 @@
-Last updated: 2026-05-16 (moved from internal/design/ to docs/ for public sharing; trigger-event paragraph genericized)
+Last updated: 2026-09-20 (the trigger fired, the kernel shipped in v0.5.5, and
+it does not work; see the banner below. The 2026-05-16 scoping read that
+follows is kept intact because it is still the best map of where the mask slots
+in, and whoever fixes this will want it.)
 
 # Scoping note: native general-mask support in the sm89 fp8++ CUDA kernel
 
-Scope: a side-by-side read of the Triton mask reference and the
-load-bearing sm89 CUDA kernel, identifying exactly where mask support
-would slot in. **Not a commitment to do the work.** The backlog
-triggers (CHANGELOG / Backlog / "Add mask support to the sm80/sm89 CUDA
-kernels") have not fired; this note is preparation so we can move fast
-if/when they do.
+> **STATUS 2026-09-20: BUILT, SHIPPED, AND WRONG.**
+>
+> Everything below this banner was written on 2026-05-16, before the work was
+> done, and reads throughout as "not built yet". That framing is stale in the
+> direction that matters: the trigger fired, `MaskMode::kGeneral` landed in
+> v0.5.5 (45485f1), and the dispatcher has routed every masked sm89 call to it
+> since.
+>
+> **It applies `attn_mask` to the last 128 key columns only.** Every mask entry
+> before that trailing window is silently ignored, and the call returns as if
+> those positions were unmasked. The window is a fixed column count, not a
+> fraction of the sequence: unchanged between kv_len 256 and 2048.
+>
+> - Repro and per-block characterisation:
+>   [`../tests/repros/repro_fp8_mask_window.py`](../tests/repros/repro_fp8_mask_window.py).
+>   Exits non-zero while the defect is present.
+> - Every entry point against a causal, a prefix and a suffix mask, plus what
+>   each correct option costs at Qwen-Image 2.1 shapes:
+>   [`../tests/bench/masked_kernel_survey/`](../tests/bench/masked_kernel_survey/).
+> - Record and what it means for the backlog: `CHANGELOG.md`, "Known kernel
+>   bugs".
+>
+> **Not a regression.** `apply_general_mask` has not been edited since 45485f1
+> introduced it, and no other commit touches the one `.cu` that instantiates
+> `kGeneral`. It was never fully correct.
+>
+> **No other CUDA kernel shares the defect, because no other one implements the
+> feature.** `kGeneral` is instantiated in exactly one file,
+> `sm89_qk_int8_sv_f8_accum_f16_fuse_v_scale_attn_inst_buf.cu`. `fp8_cuda`
+> (fp32+fp32), `fp16_cuda` and the sm80 path drop a mask whole and warn. That
+> makes fp8++ the *least* wrong CUDA kernel on masks and the only one that can
+> pass a casual check -- the worse property of the two, and the reason this
+> lasted.
+>
+> **`sageattn_qk_int8_pv_fp16_triton` is the only correct masked path.** Note
+> the naming trap: fp16 *triton* is correct, fp16 *cuda* is not, and the mode
+> names do nothing to warn about it.
+>
+> ## What the fix has to clear, that the read below does not cover
+>
+> The section "The reference: Triton's mask handling" describes a Triton path
+> that skips a K block when the whole block is masked out. The CUDA kernel
+> calls `apply_general_mask` from both its main loop and its tail loop, and
+> `K_idx_lane_base` does advance by `CTA_K` in both, so a stale index is ruled
+> out. The fixed 128-column window across every sequence length points at a
+> tile constant rather than at the stride arithmetic. That is a narrowing, not
+> a diagnosis; nobody has found the line yet.
+>
+> ## Why it was never caught
+>
+> The entry this note used to support cited an LTX-shape rtol reading taken
+> against this path. A mask whose masked positions all fall inside the trailing
+> window is served correctly, and a padding-style suffix mask usually does --
+> so a fixture can pass while the feature is broken for every other mask shape.
+> What mask that reading used was not recorded, so it cannot be reconstructed;
+> it is marked unsupported in `CHANGELOG.md` rather than left reading as
+> evidence the path once worked. The mechanism is catalogued in
+> [`testing_practices.md`](testing_practices.md).
+>
+> ## What is NOT affected
+>
+> Checked by source read on 2026-09-20 rather than assumed:
+>
+> - **H3, including multi-reference.** One attention call site, with `mask=None`
+>   as a literal rather than a variable (`comfy/ldm/minimax/model.py`,
+>   `Attention.forward`). No code path makes it non-None. `denoise_mask` and
+>   `audio_denoise_mask` are per-row velocity and sigma scaling applied to the
+>   output; they never reach attention. More references lengthen the packed
+>   sequence and do not introduce a mask.
+> - **Qwen-Image 2.1's image segments**, t2i and i2i both: the references and
+>   the target pass `mask=None`. Only the text segments carry one.
+> - Anything going through the krea2 node or the H3 pack's override, both of
+>   which decline masked calls.
 
 ## The reference: Triton's mask handling
 
@@ -240,6 +310,10 @@ that workflow class (every LTX 2.3 gen with `guide_strength<1.0`),
 not a single individual user, and the upstream surface has surfaced
 the structural-correctness concern explicitly. Committing to the
 work; the half-day spike above is the next move.
+
+*(2026-09-20: this section is accurate as history and is kept. The work it
+committed to shipped in v0.5.5 and does not compute a correct masked
+attention -- see the banner at the top before reading the trigger as open.)*
 
 ## Open questions
 

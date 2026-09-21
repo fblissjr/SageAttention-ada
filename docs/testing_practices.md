@@ -160,3 +160,47 @@ padded one (the grid it forms pointers for, up to one block wider). The
 guard uses the padded bound and so fires up to 63 rows early; the record
 carries the exact row. A test asserting the two are equal fails
 correctly, and did.
+
+
+## A fixture that lives inside the working window (2026-09-20)
+
+The sm89 fp8++ general-mask kernel applies `attn_mask` over the last 128 key
+columns and ignores it before that
+([`cuda_mask_kernel_scoping.md`](cuda_mask_kernel_scoping.md) carries the
+finding; `CHANGELOG.md` "Known kernel bugs" carries the record). It shipped in
+v0.5.5 with an rtol reading taken against it, and that reading did not catch
+this.
+
+**The mechanism.** A partially-applied mask is not a uniformly wrong answer.
+It is correct on some mask shapes and wrong on others, and which ones depends
+on a kernel-internal constant nobody outside the kernel knows to vary. A suffix
+mask whose masked positions land inside the trailing window is served exactly
+right. A padding mask usually is a suffix mask. So the obvious fixture passes,
+the number looks like the unmasked path's number, and the feature reads as
+delivered.
+
+This is the same shape as the entries above, with one twist worth naming
+separately: the previous cases are instruments that could not fail. This one
+*could* fail and did not, because the input happened to sit in the region the
+code got right. Coverage of the input space, not sensitivity of the oracle.
+
+**What would have caught it**, and what the repro uses now: a case with a
+structural answer rather than a tolerance. Under a causal mask, row 0 attends
+to exactly one key, so its output must *be* that key's value -- no averaging,
+no cancellation, nothing an approximate kernel can hide inside. It is a
+yes/no. The triton path returns it exactly; fp8++ is off by order the data
+itself.
+
+**The generalisable rule.** When a feature takes a structured input (a mask, a
+layout, a schedule), one fixture measures one region of that input. Vary the
+structure, not just the size: the repro masks one 64-key block at a time across
+the whole sequence, which is what turned "the mask is wrong" into "the mask is
+right for the last 128 columns" -- and that second sentence is the one a fix
+can start from.
+
+**And a second-order instance, from writing the tests for the consumer node.**
+The node's policy declines a call if a mask is present *or* the sequence is
+short. Every masked case in the first test pass was also short, so deleting the
+mask branch entirely left the suite green. The branch was tested by name and
+decided nothing. Mutation found it; reading did not. A test that passes for a
+reason other than the one it is named for is the same defect one level up.

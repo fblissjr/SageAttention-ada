@@ -19,9 +19,20 @@ the bottom; `git log -p CLAUDE.md` shows exactly what moved where.
   it; `tests/run_all.sh` skips it unless `RUN_LTX=1`. The file and its
   baselines stay because the kernels are shared and it covers a second
   head config plus a masked path H3 cannot reach; run it by hand when that
-  is the question.
-- **The v0.5.5 native-mask kernel is zero priority** -- LTX-motivated,
-  and H3 never passes a mask.
+  is the question. **Its masked baselines were recorded against the broken
+  v0.5.5 kernel** (next bullet) and are not evidence that path ever
+  computed a correct masked attention; re-take them before trusting them.
+- **The v0.5.5 native-mask kernel is zero priority, and is also WRONG**
+  (2026-09-20). It applies `attn_mask` to the last 128 key columns only
+  and silently ignores the rest; it has never been correct. The ranking
+  rested on "LTX-motivated, and H3 never passes a mask" -- true of H3,
+  and ComfyUI's Qwen-Image 2.1 passes a causal mask, so the premise has
+  expired even though the priority may not have. Nothing shipped is
+  affected: H3's one call site hardcodes `mask=None`, refs included.
+  `docs/cuda_mask_kernel_scoping.md` owns it;
+  `tests/repros/repro_fp8_mask_window.py` is the gate. **Masked calls
+  belong on `sageattn_qk_int8_pv_fp16_triton`** -- the only correct one,
+  and note fp16 *cuda* is not it.
 - **`sage_ffn` and the FFN line stay zero priority.** On the path that
   ships, attention is the majority of a DiT block at every length
   measured and the MLP never exceeds it; the shares and their conditions
