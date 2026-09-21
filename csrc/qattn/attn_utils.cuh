@@ -375,7 +375,8 @@ __device__ __forceinline__ void apply_general_mask(
     const uint32_t stride_bz_mask, const uint32_t stride_h_mask,
     const uint32_t stride_seq_q_mask, const uint32_t stride_seq_k_mask,
     const uint32_t qo_len, const uint32_t kv_len,
-    DTypeQKAccum RS[][num_tiles_k][8])
+    DTypeQKAccum RS[][num_tiles_k][8],
+    const float mask_scale = 1.0f)
 {
   const DTypeMask *mask_bh = mask_base + batch_id * stride_bz_mask + head_id * stride_h_mask;
 #pragma unroll
@@ -392,6 +393,14 @@ __device__ __forceinline__ void apply_general_mask(
         const bool in_bounds = (q_idx < qo_len) && (kv_idx < kv_len);
         // Cast mask load to float for the add. Mirrors the upcast
         // already done at the dequantization step at line 401 above.
+        // `mask_scale` converts the mask into whatever scale domain RS is
+        // currently in. The two trailing blocks dequantize RS first and pass
+        // 1.0f; the main loop leaves RS raw and folds dequant_scale into the
+        // sm_scale it hands update_mdo, so it passes 1/dequant_scale and the
+        // two agree: (RS + mask/dq) * orig * dq == RS*dq*orig + mask*orig.
+        // Derived from the scales themselves at the call site rather than read
+        // from dequant_scale directly, so it cannot drift out of step with the
+        // loop's software pipelining.
         float mask_val = 0.0f;
         if (in_bounds)
         {
@@ -403,6 +412,9 @@ __device__ __forceinline__ void apply_general_mask(
           {
             mask_val = __bfloat162float(mask_bh[q_idx * stride_seq_q_mask + kv_idx * stride_seq_k_mask]);
           }
+          // -inf * finite stays -inf, so a masked-out position survives this
+          // unchanged; only finite additive masks are rescaled.
+          mask_val *= mask_scale;
         }
         if constexpr (std::is_same<DTypeQKAccum, float>::value)
         {

@@ -303,6 +303,25 @@ __global__ void qk_int_sv_f8_attn_kernel(int8_t *__restrict__ Q, int8_t *__restr
       }
     }
 
+    // A general mask has to be applied on EVERY K block. It used to be applied
+    // only in the two trailing blocks below, which is where apply_causal_mask
+    // is called from -- correct for kCausal, because num_iterations is bounded
+    // by the diagonal above so earlier blocks are entirely below it and need
+    // no mask. kGeneral takes the full kv_len, so every block is iterated and
+    // a mask outside the last two CTA_K columns was silently ignored. Fixed
+    // 2026-09-20; tests/repros/repro_fp8_mask_window.py is the gate.
+    //
+    // No kCausal branch here on purpose: adding one would undo that bound and
+    // cost work for nothing.
+    if constexpr (mask_mode == MaskMode::kGeneral)
+    {
+      // RS is still raw here; sm_scale already carries dequant_scale.
+      apply_general_mask<num_tiles_q, num_tiles_k, DTypeMask>(
+        mask_ptr, batch_id, head_id, Q_idx_lane_base, K_idx_lane_base,
+        stride_bz_mask, stride_h_mask, stride_seq_q_mask, stride_seq_k_mask,
+        qo_len, kv_len, RS_f32, original_sm_scale / sm_scale);
+    }
+
     K_idx_lane_base += CTA_K;
 
     if constexpr (std::is_same<DTypeSVAccum, float>::value)
