@@ -25,12 +25,41 @@ Real defects we've measured in this fork's kernels. We own the fork now;
 these are ours to fix when we want to. If you're debugging
 sage-attention-adjacent correctness problems, start here.
 
-### sm89 fp8++ applies `attn_mask` to the last 128 key columns only -- OPEN, found 2026-09-20
+### sm89 fp8++ applied `attn_mask` to the last 128 key columns only -- FIXED 2026-09-20, found the same day
 
-The `MaskMode::kGeneral` path added in v0.5.5 does not ignore the mask, which
-is what the entry below describes and rules out. It applies it over a trailing
-window of the key sequence and silently ignores every mask entry before that
-window. A mask whose masked positions all fall inside the window is served
+**Cause.** `apply_general_mask` was called only from the kernel's two trailing
+blocks -- the sites `apply_causal_mask` is called from. That placement is
+correct for `kCausal`, because `num_iterations` is bounded by the diagonal so
+earlier blocks sit entirely below it and need no mask. `kGeneral` takes the
+full `kv_len`, so every block is iterated and only the last two were masked.
+Two blocks times `CTA_K` is the window that was measured. The v0.5.5 commit
+says it in its own words: "Mirrors apply_causal_mask's index math" -- it
+mirrored the call sites too.
+
+**Fix.** The mask is now applied in the main loop as well. The main loop keeps
+`RS` raw and folds `dequant_scale` into the `sm_scale` it hands `update_mdo`,
+where the trailing blocks dequantize first, so the mask is scaled there by
+`original_sm_scale / sm_scale` -- derived from the scales themselves rather
+than read off a variable the software pipelining moves. No `kCausal` branch was
+added to the main loop: that would undo the diagonal bound and cost work for
+nothing.
+
+**The unmasked and causal paths are bit-identical across the fix**, confirmed
+by capturing outputs from builds either side of it over four shapes, both
+quantization granularities and both causal settings. `if constexpr` keeps the
+new code out of every specialization but `kGeneral`. The H3 gate passes
+`--check-regression`.
+
+**But masked calls should still go to Triton, now on speed rather than
+correctness.** `sageattn_qk_int8_pv_fp16_triton` is faster than the fixed fp8
+path at every masked shape measured, and more accurate, because it skips a K
+block that is entirely masked and the CUDA kernel has no equivalent -- the
+whole-block-skip that v0.5.5 explicitly deferred. Numbers in
+`tests/bench/masked_kernel_survey/`. The dispatcher still routes masked sm89
+calls to fp8++; changing that is an open call, not a defect.
+
+What it did before the fix: applied the mask over a trailing window of the key
+sequence and silently ignored every mask entry before that window. A mask whose masked positions all fall inside the window is served
 correctly; a causal mask is not, and neither is anything masking a prefix.
 
 Characterisation, per 64-key block and across three q/kv length pairs:
