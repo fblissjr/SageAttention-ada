@@ -580,6 +580,49 @@ duplication is currently inert and the import path
 the standalone scripts don't set up today. Mild churn for tiny gain
 unless we're already in the file.
 
+### Route masked sm89 calls to Triton rather than fp8++ -- OPEN, raised 2026-09-20
+
+`_has_native_mask_kernel` returns True on sm89 + CUDA >= 12.8, so `sageattn()`
+and `sageattn_consume()` both send masked calls to the fp8++ kernel. Since the
+mask-window fix that kernel is correct, so this is no longer a correctness
+question. It is a performance and accuracy one, and both point the same way.
+
+**What was measured** (`tests/bench/masked_kernel_survey/`, synthetic isolated
+kernel calls on sm89): `sageattn_qk_int8_pv_fp16_triton` is faster than the
+fixed fp8++ path at every masked shape tried, and lands closer to SDPA,
+because it quantizes PV to fp16 where fp8++ uses fp8. Flipping the predicate
+would be a win on both axes for masked calls and would not touch an unmasked
+one.
+
+**Why it is not just done.** Three reasons to leave it open rather than treat
+it as obvious:
+
+1. **It changes output for anyone currently taking masked sm89 calls through
+   the dispatcher.** Correct before and after the flip, different numerics
+   either way. Nothing in this repo's targets is affected -- H3 hardcodes
+   `mask=None` and Qwen-Image 2.1's masked segments are declined by the
+   downstream node -- but the fork is public.
+2. **The mechanism is not isolated.** Triton also wins on a dense mask, where
+   its whole-block-skip should buy little, so the gap is not only the skip.
+   Item 3 of the entry below assumes "real perf win only on sparse masks";
+   that premise now has counter-evidence and should be re-read before it is
+   relied on. Whatever else is in the gap has not been named.
+3. **Isolated kernel timings are not the deciding evidence** for a routing
+   default, per the repo's own rule about synthetic benches. Nothing here has
+   been measured in a pipeline, because no target currently routes a masked
+   call to sage at all.
+
+**Trigger to act:** a consumer routes masked calls through `sageattn()` on
+sm89 in production. At that point the question stops being hypothetical and
+the in-pipeline A/B that should decide it becomes possible to run. Until then
+the flip would be a change justified by a synthetic number alone, which is the
+thing this repo keeps deciding not to do.
+
+**If acted on:** flip `_has_native_mask_kernel` (one predicate, deliberately
+one, so `sageattn` and `sageattn_consume` cannot diverge) and update
+`tests/test_dispatched_kernel_telemetry.py`, whose masked-routing invariant
+pins the current behaviour.
+
 ### Extend CUDA mask support beyond sm89 fp8++ (sm80, other sm89 variants)
 
 The sm89 fp8++ kernel landed mask support in v0.5.5 (2026-05-13). The
@@ -605,7 +648,11 @@ remaining surfaces:
    serialize the pipeline or require restructuring the loop. Real
    perf win only on sparse masks (LTX-2.3 guide masks are dense);
    defer until a consumer hits a sparse-mask workload where it
-   matters.
+   matters. *(2026-09-20: that last premise has counter-evidence.
+   Triton beats the fixed fp8++ masked path on a DENSE mask too, so
+   the gap is not only the block-skip and "sparse only" understates
+   what this is worth. What else is in the gap has not been named;
+   see the routing entry above.)*
 
 **Trigger to act on (1) or (2):** the dispatcher routes a masked call
 to a surface that hits one of these kernels in production. Today

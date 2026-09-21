@@ -33,7 +33,8 @@ the bottom; `git log -p CLAUDE.md` shows exactly what moved where.
   **Masked calls should still prefer `sageattn_qk_int8_pv_fp16_triton`**,
   now on speed and accuracy rather than correctness: it skips fully
   masked K blocks and the CUDA kernel has no equivalent. The dispatcher
-  still routes masked sm89 calls to fp8++; that is an open call.
+  still routes masked sm89 calls to fp8++; that is an open call with a
+  trigger, in `CHANGELOG.md` Backlog, not a defect.
 - **`sage_ffn` and the FFN line stay zero priority.** On the path that
   ships, attention is the majority of a DiT block at every length
   measured and the MLP never exceeds it; the shares and their conditions
