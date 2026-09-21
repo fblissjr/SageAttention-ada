@@ -8,8 +8,16 @@ this. Since v0.5.5 (45485f1) `sageattn_qk_int8_pv_fp8_cuda` with
 final 128 key columns of the sequence. Every mask entry before that window is
 silently ignored, and the call returns as if those positions were unmasked.
 
-Why it survived: a mask whose masked positions all fall inside that trailing
-window reads as correct, and a padding-style suffix mask usually does. A causal
+The window is tile-aligned, so its width is not one constant: the widest
+correct suffix mask is 128 columns at kv_len 256, 512 and 1024, and 96 at
+kv_len 226. Pinning it exactly is part of the fix.
+
+Why it survived, confirmed rather than guessed: the fixture that signed the
+feature off is `tests/test_sageattn_ltx_shapes.py::build_padding_mask` with its
+default `pad_tail=30` -- the last thirty kv positions masked, at a kv_len whose
+window is at least ninety-six wide. Every masked position sits inside the
+region the kernel gets right, so it is exactly correct there. A padding-style
+suffix mask usually is. A causal
 mask does not, and neither does anything masking a prefix.
 
 Why it surfaced now: `sageattn()` routes every masked call on sm89 + CUDA >= 12.8

@@ -53,15 +53,43 @@ in, and whoever fixes this will want it.)
 > tile constant rather than at the stride arithmetic. That is a narrowing, not
 > a diagnosis; nobody has found the line yet.
 >
-> ## Why it was never caught
+> **The window is tile-aligned, so its effective width is not always the same
+> number.** The widest correct suffix mask is the trailing 128 columns at
+> kv_len 256, 512 and 1024, and less at a kv_len that is not a multiple of the
+> tile (96 at kv_len 226). Measured by
+> [`../tests/repros/repro_fp8_mask_window.py`](../tests/repros/repro_fp8_mask_window.py);
+> pinning the constant exactly is part of the fix, not of this note.
 >
-> The entry this note used to support cited an LTX-shape rtol reading taken
-> against this path. A mask whose masked positions all fall inside the trailing
-> window is served correctly, and a padding-style suffix mask usually does --
-> so a fixture can pass while the feature is broken for every other mask shape.
-> What mask that reading used was not recorded, so it cannot be reconstructed;
-> it is marked unsupported in `CHANGELOG.md` rather than left reading as
-> evidence the path once worked. The mechanism is catalogued in
+> ## Why it was never caught -- reconstructed 2026-09-20, and it is not a mystery
+>
+> The v0.5.5 commit message (45485f1) lists five correctness checks. Every one
+> of them discriminates **"mask dropped" from "mask applied"**, which is the
+> defect that path replaced. None discriminates **"fully applied" from
+> "partially applied"**, which is the defect it shipped with.
+>
+> - *"mask-applied check: masked-vs-unmasked output differs. The mask is NOT
+>   silently dropped."* A mask applied to a trailing window also makes the
+>   output differ. Passes.
+> - *"bool-vs-additive equivalence: max_atol=0.000000."* Both forms go through
+>   the same kernel, so they agree with each other whatever it computes. The
+>   comparand cancels the quantity being measured.
+> - *"zero-mask sanity: max_atol=0.000000 vs unmasked."* An all-True mask is
+>   additive zero, a no-op inside the window and outside it alike. Passes by
+>   construction.
+> - *"vs Triton reference at LTX-class shape"* and *"the LTX bench's masked
+>   cross-attn rows now produce ~0.09"*. **This is the one that reads as proof,
+>   and it is the fixture.** That row is `ltx23_video_cross_text_kv226`, and its
+>   mask comes from `build_padding_mask(shape, pad_tail=30)` --
+>   "boolean mask where the last 30 kv positions are masked out". Thirty
+>   columns, at the tail, against a window that is at least ninety-six wide at
+>   that kv_len. **Every masked position sits inside the region the kernel gets
+>   right, so the kernel is exactly correct on that fixture.** The reading was
+>   real; it just measured the one mask shape the defect cannot touch.
+>
+> So the verification was not skipped or sloppy. It was thorough against the
+> previous failure mode and structurally blind to this one, and the production
+> shape it was confirmed against is a suffix mask short enough to fit in the
+> window. The mechanism is catalogued in
 > [`testing_practices.md`](testing_practices.md).
 >
 > ## What is NOT affected

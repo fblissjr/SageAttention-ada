@@ -171,6 +171,13 @@ finding; `CHANGELOG.md` "Known kernel bugs" carries the record). It shipped in
 v0.5.5 with an rtol reading taken against it, and that reading did not catch
 this.
 
+**Confirmed, not inferred.** The fixture is
+`tests/test_sageattn_ltx_shapes.py::build_padding_mask`, whose docstring reads
+"boolean mask where the last pad_tail kv positions are masked out", with
+`pad_tail=30`. The window is at least ninety-six columns wide at that shape's
+kv_len. Every masked position is inside it, so the kernel computes that fixture
+exactly right.
+
 **The mechanism.** A partially-applied mask is not a uniformly wrong answer.
 It is correct on some mask shapes and wrong on others, and which ones depends
 on a kernel-internal constant nobody outside the kernel knows to vary. A suffix
