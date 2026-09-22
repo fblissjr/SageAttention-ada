@@ -177,14 +177,16 @@ def _reset_routing_log_for_test() -> None:
 
 def _warn_if_mask_passed_to_cuda_kernel(kwargs: dict, kernel_label: str) -> None:
     """Soft-warn when a consumer hand-picks a CUDA kernel and passes a
-    non-None `attn_mask`. The CUDA kernels in this lineage silently
-    drop masks (pybind layer never wires them through; the C++
-    `MaskMode` enum only handles `{kNone, kCausal}`), so the call
-    runs unmasked and produces numerically wrong output. The
-    dispatcher `sageattn()` routes masked calls to the Triton kernel
-    automatically as of v0.3.0; this guard catches consumers that
-    bypass the dispatcher and pick a `_cuda` kernel directly with a
-    mask. Soft warning (not raise) so consumers that defensively pass
+    non-None `attn_mask`. Only `sageattn_qk_int8_pv_fp16_cuda` calls
+    this today. That kernel silently drops masks (its pybind layer
+    never wires one through), so the call runs unmasked and produces
+    numerically wrong output. `MaskMode` has had `kGeneral` since
+    v0.5.5, but only the sm89 fp8++ variant instantiates it, and
+    `sageattn_qk_int8_pv_fp8_cuda` warns for its other accumulators
+    inline. The dispatcher `sageattn()` never sends a masked call
+    here: `_has_native_mask_kernel` routes it to fp8++ or to Triton.
+    This guard catches consumers that bypass the dispatcher and pick
+    this kernel directly with a mask. Soft warning (not raise) so consumers that defensively pass
     `attn_mask=None` aren't penalized -- the warn fires only when the
     mask is real. Python's default warning filter dedupes by source
     line, so a long iteration loop emits one warning total per
