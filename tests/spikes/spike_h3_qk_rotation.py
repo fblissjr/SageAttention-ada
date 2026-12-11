@@ -145,12 +145,14 @@ def main():
           f"kernel: fp8++ (qk int8 per-thread, pv fp8), smooth_k off")
     cells = dict(run(p) for p in args.captures)
     if args.json_out:
-        import orjson
-        Path(args.json_out).write_bytes(orjson.dumps({
+        # tests/, for the shared result-file writer; rel_l2 is NaN when a kernel returns NaN.
+        sys.path.append(str(Path(__file__).resolve().parents[1]))
+        import _result_json
+        _result_json.write(Path(args.json_out), {
             "what": "sage fp8++ on H3 captures: plain, qk_balance, q/k rotated in PyTorch before the call, both; rel L2 vs fp32 SDPA on the unrotated inputs",
             "model": "MiniMax H3", "gpu": torch.cuda.get_device_name(0), "torch": torch.__version__,
             "rotation": {"form": "x @ (P @ diag(random signs) @ blockdiag(Sylvester-Hadamard)); full = one block of head_dim, block32 = four of 32, +perm = stride-37 channel permutation first", "seed": SEED},
-            "cells": cells}, option=orjson.OPT_INDENT_2))
+            "cells": cells})
         print(f"wrote {args.json_out}")
 
 

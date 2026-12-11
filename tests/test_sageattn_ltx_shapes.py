@@ -28,12 +28,12 @@ Run with the venv that has sage installed active:
 """
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-import orjson
 import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
@@ -464,7 +464,7 @@ def check_regressions(
     if not baselines_path.exists():
         return 0, [f"(no baselines file at {baselines_path}; skipping check)"]
 
-    cfg = orjson.loads(baselines_path.read_bytes())
+    cfg = json.loads(baselines_path.read_bytes())
 
     rtol_budget = float(cfg.get("rtol_budget", 0.10))
     perf_drift_pct = float(cfg.get("perf_drift_pct", 5.0))

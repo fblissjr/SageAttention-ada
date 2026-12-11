@@ -112,13 +112,14 @@ ${VIRTUAL_ENV}/bin/python tests/test_sageattn_h3_shapes.py --check-regression
   triton-autotune-pending rows. Run once without the flag first.
 - GPU OOM mid-test usually means contention. Check `nvidia-smi` before
   debugging.
-- The suite imports `orjson`, which ComfyUI's venv does not ship. A fresh
-  venv fails at import in the LTX helper; `uv pip install orjson` there.
 
 ## Rules
 
 - Python: **always uv**. Never `pip`, never bare `python3`.
-- JSON: **orjson**, never stdlib `json`.
+- JSON: **stdlib `json`**. Do not add orjson back: it was dropped for
+  advisories with no fixed release (CHANGELOG v0.7.21). A result file that
+  can hold a NaN metric goes through `tests/_result_json.py`, which writes
+  it as `null`; bare `json.dumps` writes `NaN`, which is not JSON.
 - **No emojis** in any file or output.
 - Comments: only non-obvious WHY.
 - **`main` is what the ComfyUI server runs.** The venv's editable install

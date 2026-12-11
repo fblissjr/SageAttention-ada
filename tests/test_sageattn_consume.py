@@ -47,11 +47,11 @@ Needs CUDA. The peak-VRAM case needs ~6 GiB free and skips without it.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
 
-import orjson
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -314,7 +314,7 @@ def test_accepts_comfyui_containers():
     if not root:
         cfg = Path(__file__).resolve().parent.parent / "internal" / "local_config.json"
         if cfg.is_file():
-            root = orjson.loads(cfg.read_bytes()).get("comfyui_root")
+            root = json.loads(cfg.read_bytes()).get("comfyui_root")
     if not root or not Path(root).is_dir():
         print("  skipped: set $COMFYUI_ROOT or comfyui_root in local_config.json")
         return

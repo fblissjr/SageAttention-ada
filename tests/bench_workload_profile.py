@@ -49,13 +49,12 @@ hidden; for Flux/Z-Image: 32 * 128 = 4096 or 32 * 120 = 3840.
 from __future__ import annotations
 
 import argparse
+import json
 import statistics
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-
-import orjson
 
 
 # Synthetic kernel-name prefix used for rows where consumer policy
@@ -132,8 +131,10 @@ def parse_traces(
                 if not raw.strip():
                     continue
                 try:
-                    row = orjson.loads(raw)
-                except orjson.JSONDecodeError:
+                    row = json.loads(raw)
+                # A mid-write tail can end inside a multi-byte character, which
+                # json.loads on bytes reports as UnicodeDecodeError.
+                except (json.JSONDecodeError, UnicodeDecodeError):
                     continue
                 if row.get("event") == "header":
                     continue
@@ -190,7 +191,7 @@ def load_baseline_shapes(baselines_path: Path) -> set[str]:
     still reports its own data."""
     if not baselines_path.exists():
         return set()
-    cfg = orjson.loads(baselines_path.read_bytes())
+    cfg = json.loads(baselines_path.read_bytes())
     return {
         e["shape"] for e in cfg.get("baselines", [])
         if e.get("load_bearing", False)

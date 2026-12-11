@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import json
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -289,8 +290,6 @@ def main() -> int:
         print("        not peak HBM. Reframe consumer-facing message accordingly.")
 
     if args.results_json is not None:
-        import orjson
-
         payload = {
             "config": {
                 "batch": args.batch,
@@ -329,7 +328,8 @@ def main() -> int:
             },
         }
         args.results_json.parent.mkdir(parents=True, exist_ok=True)
-        args.results_json.write_bytes(orjson.dumps(payload, option=orjson.OPT_INDENT_2))
+        args.results_json.write_text(json.dumps(payload, indent=2, ensure_ascii=False),
+                                     encoding="utf-8")
         print(f"results:   {args.results_json}")
 
     return 0

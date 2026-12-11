@@ -18,10 +18,9 @@ don't have torch.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
-
-import orjson
 
 
 def _import_bench():
@@ -44,7 +43,7 @@ def _h3_baselines_path() -> Path:
 
 
 def _load_baselines() -> dict:
-    return orjson.loads(_baselines_path().read_bytes())
+    return json.loads(_baselines_path().read_bytes())
 
 
 def _measurements_from_baselines(bench, scale_ms: float = 1.0,
@@ -59,7 +58,7 @@ def _measurements_from_baselines(bench, scale_ms: float = 1.0,
     load-bearing only to anchor the speedup ratio), so a missing key
     means "no measurement of that kind", not zero.
     """
-    cfg = orjson.loads((path or _baselines_path()).read_bytes())
+    cfg = json.loads((path or _baselines_path()).read_bytes())
     out = {}
     for entry in cfg.get("baselines", []):
         ms = entry.get("median_ms")

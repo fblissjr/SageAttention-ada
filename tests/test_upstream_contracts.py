@@ -36,14 +36,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import os
 import sys
 from pathlib import Path
-
-try:
-    import orjson
-except ImportError:  # pragma: no cover
-    orjson = None
 
 
 class Skip(Exception):
@@ -62,8 +58,8 @@ def comfy_root(cli: str | None) -> Path:
     if env:
         return Path(env)
     cfg = Path(__file__).resolve().parent.parent / "internal" / "local_config.json"
-    if cfg.exists() and orjson is not None:
-        root = orjson.loads(cfg.read_bytes()).get("comfyui_root")
+    if cfg.exists():
+        root = json.loads(cfg.read_bytes()).get("comfyui_root")
         if root:
             return Path(root)
     raise Skip(

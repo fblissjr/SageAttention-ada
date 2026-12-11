@@ -34,12 +34,12 @@ Usage
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-import orjson
 import torch
 
 
@@ -186,7 +186,7 @@ def main() -> int:
         "configs": results,
     }
     summary_path = args.output_dir / "summary.json"
-    summary_path.write_bytes(orjson.dumps(summary, option=orjson.OPT_INDENT_2))
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print()
     print(f"Wrote summary -> {summary_path}")

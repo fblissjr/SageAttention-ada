@@ -20,11 +20,14 @@ import pathlib
 import sys
 import time
 
-import orjson
 import torch
 import torch.nn.functional as F
 
 import sageattention as sa
+
+# tests/, for the shared result-file writer.
+sys.path.append(str(pathlib.Path(__file__).resolve().parents[2]))
+import _result_json  # noqa: E402
 
 OUT = pathlib.Path(__file__).parent
 
@@ -245,7 +248,8 @@ def main():
     }
 
     path = OUT / f"survey_{record['generated']}.json"
-    path.write_bytes(orjson.dumps(record, option=orjson.OPT_INDENT_2))
+    # rel_err and the row-0 drift are NaN when a kernel returns NaN.
+    _result_json.write(path, record)
 
     print(f"{record['device']}, sage {record['sage_version']}\n")
     print("correctness at seq=512 (rel err; lower is better)")

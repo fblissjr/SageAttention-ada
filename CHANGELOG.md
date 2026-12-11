@@ -1607,6 +1607,37 @@ sufficient.
 > LTX-motivated throughout.
 
 
+### v0.7.21 -- 2026-12-11  (stdlib `json` replaces orjson in the suite)
+
+No kernel or library change; `tests/` only. orjson is gone because its
+current release has open advisories with no fixed version: a use-after-free
+and a key-substitution hash collision in `loads`, a heap overflow in `dumps`.
+It was never a declared dependency, only an import the suite needed, so
+nothing changes in `pyproject.toml` or `uv.lock`, and ComfyUI's venv no
+longer needs it installed. `CLAUDE.md` now says stdlib `json` and not to add
+orjson back; its note about installing orjson there is gone.
+
+**Result files keep their format.** The bench and spike writers
+produce the 2-space, unescaped-UTF-8, no-trailing-newline layout
+`OPT_INDENT_2` did: re-dumping the committed `survey_2026-09-20.json`,
+`results.json`, `results.uncorrected.json` and `run_2026-05-14/summary.json`
+through the new writers gives the same bytes. stdlib writes a NaN as a bare
+`NaN`, which is not JSON, where orjson wrote `null`; the two writers whose
+metrics go NaN when a kernel does (`masked_kernel_survey/survey.py`,
+`spikes/spike_h3_qk_rotation.py`) go through the new
+`tests/_result_json.py`, which keeps `null`. One difference remains: a float
+below 1e-4 is written `1e-05` where orjson wrote `0.00001`. Same value when
+parsed; a text diff against an older file shows it.
+
+**The ComfyUI `/prompt` body is byte-identical** (compact separators, UTF-8
+unescaped). Readers of the sage trace JSONL also skip a row that fails UTF-8
+decoding, which stdlib raises as `UnicodeDecodeError` where orjson raised its
+decode error -- a mid-write tail can end inside a multi-byte character.
+Parsing got more lenient in two ways: stdlib accepts `NaN`/`Infinity`
+literals and a UTF-8 BOM, both of which orjson rejected.
+`test_upstream_contracts.py` used to ignore `internal/local_config.json`
+when orjson was missing; it now always reads it.
+
 ### v0.7.20 -- 2026-09-17  (`qk_rotate`: a fused Hadamard rotation inside the per-thread quantizer)
 
 `sageattn_qk_int8_pv_fp8_cuda(..., qk_rotate=True)`, and through `sageattn()`

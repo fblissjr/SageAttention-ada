@@ -99,6 +99,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import os
 import re
 import statistics
@@ -109,8 +110,6 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-
-import orjson
 
 
 # Defaults documented inline so an operator running with `--help` sees
@@ -207,11 +206,12 @@ def _comfyui_session_has_history(host: str) -> bool:
     other HTTP call sites in this file that propagate, this probe
     is advisory: any uncertainty defaults to "cold" and warmup
     fires. (urllib.error.URLError is an OSError subclass; one tuple
-    entry covers both.)
+    entry covers both. json.loads on bytes raises UnicodeDecodeError,
+    not JSONDecodeError, for a body that is not valid UTF-8.)
     """
     try:
-        data = orjson.loads(_http_get(f"http://{host}/history/1", timeout=5.0))
-    except (OSError, orjson.JSONDecodeError):
+        data = json.loads(_http_get(f"http://{host}/history/1", timeout=5.0))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return False
     if isinstance(data, (dict, list)):
         return len(data) > 0
@@ -285,8 +285,8 @@ def _load_local_config() -> dict:
     if not LOCAL_CONFIG_PATH.is_file():
         return {}
     try:
-        return orjson.loads(LOCAL_CONFIG_PATH.read_bytes())
-    except orjson.JSONDecodeError as exc:
+        return json.loads(LOCAL_CONFIG_PATH.read_bytes())
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise SystemExit(
             f"ERROR: {LOCAL_CONFIG_PATH} exists but is not valid JSON: {exc}\n"
             f"       See internal/runbook_bench_e2e_ltx.md for the schema."
@@ -336,9 +336,11 @@ def _http_post(url: str, body: bytes, timeout: float = 30.0) -> bytes:
 
 def submit_prompt(host: str, prompt: dict, client_id: str) -> str:
     """POST a prompt; return its prompt_id."""
-    body = orjson.dumps({"prompt": prompt, "client_id": client_id})
+    # Compact, UTF-8 unescaped: the exact bytes this body has always had.
+    body = json.dumps({"prompt": prompt, "client_id": client_id},
+                      separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     raw = _http_post(f"http://{host}/prompt", body)
-    payload = orjson.loads(raw)
+    payload = json.loads(raw)
     if "prompt_id" not in payload:
         raise RuntimeError(f"ComfyUI rejected prompt: {payload}")
     return payload["prompt_id"]
@@ -351,7 +353,7 @@ def wait_for_completion(host: str, prompt_id: str, *, poll_interval_s: float = 1
     while time.perf_counter() < deadline:
         try:
             raw = _http_get(f"http://{host}/history/{prompt_id}", timeout=10.0)
-            history = orjson.loads(raw)
+            history = json.loads(raw)
             if prompt_id in history:
                 return history[prompt_id]
         except urllib.error.URLError as exc:
@@ -423,8 +425,10 @@ def _iter_trace_rows(trace_path: Path, *, skip_non_data: bool = True):
             if not line:
                 continue
             try:
-                row = orjson.loads(line)
-            except orjson.JSONDecodeError:
+                row = json.loads(line)
+            # A mid-write tail can end inside a multi-byte character, which
+            # json.loads on bytes reports as UnicodeDecodeError.
+            except (json.JSONDecodeError, UnicodeDecodeError):
                 continue
             if skip_non_data and row.get("event") in _TRACE_NON_DATA_EVENTS:
                 continue
@@ -699,8 +703,8 @@ def main() -> int:
 
     raw = args.workflow.read_bytes()
     try:
-        prompt = orjson.loads(raw)
-    except orjson.JSONDecodeError as exc:
+        prompt = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         print(f"ERROR: workflow is not valid JSON: {exc}", file=sys.stderr)
         return 1
 
